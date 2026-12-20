@@ -1,0 +1,7 @@
+#!/bin/sh
+# Only `xcodebuild -version` (CocoaPods / Expo ask it). Answers from the mounted SDK bundle.
+test "$1" = -version || { echo "xcodebuild: only -version is supported on Linux" >&2; exit 2; }
+p=${XCROSS_SDK:-/root/.config/xcross/swift-sdks/xcross-darwin.artifactbundle}/version.plist
+v() { sed -n "/<key>$1<\/key>/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}" "$p"; }
+echo "Xcode $(v CFBundleShortVersionString)"
+echo "Build version $(v ProductBuildVersion)"
