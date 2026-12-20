@@ -1,0 +1,21 @@
+#!/bin/bash
+# Linux shim in front of XCross's xcrun. The only macOS-SDK call during
+# `pod install` is Expo's ExpoModulesJSI stub:
+#   xcrun --sdk macosx clang -x c - -dynamiclib -o <out> -install_name <name>
+# That stub only lets CocoaPods see a dynamic framework; jsi.sh replaces it with
+# the real iOS build before anything links. Emit an empty arm64 Mach-O dylib.
+if [ "$1" = --sdk ] && [ "$2" = macosx ] && [ "$3" = clang ]; then
+  shift 3
+  out= name=
+  while [ $# -gt 0 ]; do
+    case $1 in -o) out=$2; shift;; -install_name) name=$2; shift;; esac
+    shift
+  done
+  cat >/dev/null
+  tmp=$(mktemp -d)
+  echo '' | clang -target arm64-apple-ios16.4 -x c - -c -o "$tmp/stub.o"
+  ld64.lld -dylib -arch arm64 -platform_version ios 16.4 16.4 -install_name "${name:-@rpath/stub}" \
+    -undefined dynamic_lookup "$tmp/stub.o" -o "$out"
+  rc=$?; rm -rf "$tmp"; exit $rc
+fi
+exec /tools/bin/xcrun "$@"

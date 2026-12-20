@@ -1,0 +1,3 @@
+#!/bin/sh
+# macOS ships /usr/bin/command; Ruby backticks (RN ccache check) exec it directly.
+command "$@"
