@@ -10,7 +10,7 @@
 # /src   git checkout of the app (HEAD is exported with git archive; nothing in it is written)
 # /cache npm and CocoaPods downloads, kept between builds
 # /out   <scheme>-unsigned.ipa, logs/, times.txt
-# Env: SCHEME (default: the only ios/*.xcworkspace), JOBS (clang parallelism, default 4),
+# Env: SCHEME (default: the only ios/*.xcodeproj), JOBS (clang parallelism, default 4),
 #      anything the app's config reads (APP_ENV, IOS_BUILD_NUMBER, ...).
 set -euo pipefail
 unset SWIFT_VERSION SWIFT_BRANCH  # swift:* images set these; CocoaPods reads SWIFT_VERSION as the project's.
@@ -62,7 +62,9 @@ step npm npm ci --no-fund --no-audit
 # Expo unpacks precompiled modules with BSD tar flags.
 sed -i "s|/usr/bin/tar'|/usr/bin/bsdtar'|g" node_modules/expo-modules-autolinking/scripts/ios/precompiled_modules.rb
 step prebuild node_modules/.bin/expo prebuild --platform ios --no-install
-SCHEME=${SCHEME:-$(basename ios/*.xcworkspace .xcworkspace)}
+# The workspace appears only after pod install; the project is there right after prebuild.
+SCHEME=${SCHEME:-$(basename ios/*.xcodeproj .xcodeproj)}
+test -d "ios/$SCHEME.xcodeproj" || { echo "Set SCHEME: no single ios/*.xcodeproj" >&2; exit 2; }
 export SCHEME
 echo "scheme $SCHEME"
 
