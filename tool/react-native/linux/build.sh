@@ -11,6 +11,7 @@
 # /cache npm and CocoaPods downloads, kept between builds
 # /out   <scheme>-unsigned.ipa, logs/, times.txt
 # Env: SCHEME (default: the only ios/*.xcodeproj), JOBS (clang parallelism, default 4),
+#      OUT_UID (chown /out to this uid:gid at exit, e.g. a CI runner's "$(id -u):$(id -g)"),
 #      anything the app's config reads (APP_ENV, IOS_BUILD_NUMBER, ...).
 set -euo pipefail
 unset SWIFT_VERSION SWIFT_BRANCH  # swift:* images set these; CocoaPods reads SWIFT_VERSION as the project's.
@@ -21,6 +22,7 @@ export npm_config_cache=/cache/npm JOBS=${JOBS:-4}
 SDK=/root/.config/xcross/swift-sdks/xcross-darwin.artifactbundle
 LOGS=/out/logs
 mkdir -p "$LOGS" /cache/npm /cache/Library-Caches /cache/cocoapods /root/Library
+[ -n "${OUT_UID:-}" ] && trap 'chown -R "$OUT_UID" /out' EXIT
 : > /out/times.txt
 test -f "$SDK/swift-sdk.json" || { echo "No XCross Darwin SDK mounted at $SDK" >&2; exit 2; }
 test -e /src/.git || { echo "Mount the app's git checkout at /src" >&2; exit 2; }
