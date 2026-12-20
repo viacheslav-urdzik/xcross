@@ -50,7 +50,7 @@ for n in sys.argv[1:] or sorted(sources,key=lambda n:len(sources[n][1])):
    ff=[x for x in ff if not x.startswith(('-fmodules','-fmodule-map','-fno-modules'))]
   ff+=['-I/root/pods/'+n,'-IPods/Headers/Public/FirebaseSessions','-IPods/Headers/Public/PurchasesHybridCommon','-IPods/Headers/Public/expo-dev-menu']
   if n=='RNScreens':ff+=['-I/app/node_modules/react-native-screens/common/cpp/react/renderer/components/rnscreens','-I/app/node_modules/react-native-screens/cpp','-I/app/node_modules/react-native-screens/ios']
-  ff+=shlex.split(per.get(f,''))
+  ff+=expand(per.get(f,''))  # per-file COMPILER_FLAGS may carry $(inherited)
   pending.append(pool.submit(compile_one,ff,f,obj,i))
  pool.shutdown()
  if all(x.result() for x in pending):
