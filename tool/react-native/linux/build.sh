@@ -9,7 +9,8 @@
 #
 # /src   git checkout of the app (HEAD is exported with git archive; nothing in it is written)
 # /cache npm and CocoaPods downloads, kept between builds
-# /out   <scheme>-unsigned.ipa, logs/, times.txt
+# /out   <scheme>-unsigned.ipa, logs/, times.txt; <scheme>.ipa signed for the App Store when
+#        /signing is mounted (sign.py) and rcodesign is on PATH
 # Env: SCHEME (default: the only ios/*.xcodeproj), JOBS (clang parallelism, default 4),
 #      OUT_UID (chown /out to this uid:gid at exit, e.g. a CI runner's "$(id -u):$(id -g)"),
 #      anything the app's config reads (APP_ENV, IOS_BUILD_NUMBER, ...).
@@ -134,6 +135,13 @@ package_ipa() {
 step package package_ipa
 step verify python3 /tools/verify.py "/out/$SCHEME-unsigned.ipa"
 cat "$LOGS/verify.log"
+if [ -f /signing/dist.key ]; then
+  # App Store signing: Apple Distribution key + certificate and App Store profiles in /signing,
+  # rcodesign on PATH (see sign.py).
+  step sign python3 /tools/sign.py "/out/$SCHEME-unsigned.ipa" "/out/$SCHEME.ipa"
+  step verify-sig python3 /tools/verify.py "/out/$SCHEME.ipa"
+  sha256sum "/out/$SCHEME.ipa"
+fi
 
 peak=$(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo 0)
 printf '%-12s %5ss  memory.peak %s MiB\n' total $(( $(date +%s) - started )) $(( peak / 1048576 )) | tee -a /out/times.txt
