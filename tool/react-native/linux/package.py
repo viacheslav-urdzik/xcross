@@ -21,6 +21,13 @@ info.setdefault('FirebaseCrashlyticsCollectionEnabled',False)
 if info.get('NSBonjourServices')==['_expo._tcp']:info.pop('NSBonjourServices')
 if 'Expo Dev Launcher' in info.get('NSLocalNetworkUsageDescription',''):info.pop('NSLocalNetworkUsageDescription')
 (payload/'Info.plist').write_bytes(plistlib.dumps(info,fmt=plistlib.FMT_BINARY))
+# App extensions get the device keys Xcode writes into every iOS bundle; without
+# UIRequiredDeviceCapabilities=arm64 App Store Connect rejects the upload (ITMS-90502).
+for ex in (payload/'PlugIns').glob('*.appex'):
+ p=ex/'Info.plist'; d=plistlib.loads(p.read_bytes())
+ d.setdefault('UIRequiredDeviceCapabilities',['arm64'])
+ d.setdefault('UIDeviceFamily',info['UIDeviceFamily'])
+ p.write_bytes(plistlib.dumps(d,fmt=plistlib.FMT_BINARY))
 for a in manifest['assets']:
  f=payload/a['nsBundleDir']/(a['nsBundleFilename']+'.'+a['type'])
  if hashlib.md5(f.read_bytes()).hexdigest()!=a['packagerHash']:

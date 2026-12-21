@@ -63,6 +63,14 @@ def main():
     for need in (exe, 'Assets.car', 'main.jsbundle'):
         if f'{app}/{need}' not in names:
             errors.append(f'missing {need}')
+    # App Store Connect rejects any bundle without these (ITMS-90502 for the extension).
+    for plist in sorted(n for n in names if n == f'{app}/Info.plist' or (n.startswith(f'{app}/PlugIns/') and n.endswith('.appex/Info.plist'))):
+        p = plistlib.loads(z.read(plist))
+        if 'arm64' not in p.get('UIRequiredDeviceCapabilities', []):
+            errors.append(f'{plist}: UIRequiredDeviceCapabilities lacks arm64')
+        for key in ('UIDeviceFamily', 'MinimumOSVersion'):
+            if key not in p:
+                errors.append(f'{plist}: no {key}')
     assets = [n for n in names if n.startswith(app + '/assets/') and not n.endswith('/')]
     if len(assets) < min_assets:
         errors.append(f'only {len(assets)} Metro assets (< {min_assets})')
