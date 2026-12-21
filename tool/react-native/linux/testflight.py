@@ -70,6 +70,19 @@ def call(method, path, body=None, ok=(200, 201, 204)):
         raise RuntimeError(f'{method} {path}: HTTP {e.code}: {detail}') from None
 
 
+def call_fresh(method, path, body=None, ok=(200, 201, 204)):
+    # A build App Store Connect has just marked VALID can still be unknown to the relationship
+    # endpoints for a minute or so (HTTP 404 "no resource of type 'builds'"): retry those.
+    for attempt in range(20):
+        try:
+            return call(method, path, body, ok)
+        except RuntimeError as e:
+            if 'HTTP 404' not in str(e) or attempt == 19:
+                raise
+            print(f'{method} {path}: not visible yet, retrying', flush=True)
+            time.sleep(15)
+
+
 def builds(app, **filters):
     q = {'filter[app]': app, 'limit': '50', 'sort': '-uploadedDate', 'fields[builds]': 'version,processingState,uploadedDate'}
     q.update({f'filter[{k}]': v for k, v in filters.items()})
@@ -96,12 +109,15 @@ def ipa_versions(ipa):
 
 def distribute(a):
     short, number = ipa_versions(a.ipa)
-    print(f'uploading {short} ({number})', flush=True)
-    with tempfile.TemporaryDirectory() as home:
-        env = dict(os.environ, HOME=home)
-        subprocess.run(['xcross', 'auth', '--issuer-id', os.environ['ASC_ISSUER_ID'], '--key-id', os.environ['ASC_KEY_ID'],
-                        '--private-key', os.environ['ASC_KEY_PATH']], env=env, check=True)
-        subprocess.run(['xcross', 'upload', a.ipa, '--app-id', a.app, '--timeout', '60'], env=env, check=True)
+    if a.upload:
+        print(f'uploading {short} ({number})', flush=True)
+        with tempfile.TemporaryDirectory() as home:
+            env = dict(os.environ, HOME=home)
+            subprocess.run(['xcross', 'auth', '--issuer-id', os.environ['ASC_ISSUER_ID'], '--key-id', os.environ['ASC_KEY_ID'],
+                            '--private-key', os.environ['ASC_KEY_PATH']], env=env, check=True)
+            subprocess.run(['xcross', 'upload', a.ipa, '--app-id', a.app, '--timeout', '60'], env=env, check=True)
+    else:
+        print(f'not uploading: distributing the uploaded {short} ({number})', flush=True)
 
     build = None
     for _ in range(90):  # processing usually takes 5-15 minutes
@@ -117,7 +133,7 @@ def distribute(a):
     print('build', build, 'processed', flush=True)
 
     if a.notes:
-        locs = call('GET', f'/v1/builds/{build}/betaBuildLocalizations')[1]['data']
+        locs = call_fresh('GET', f'/v1/builds/{build}/betaBuildLocalizations')[1]['data']
         if locs:
             for loc in locs:
                 call('PATCH', f'/v1/betaBuildLocalizations/{loc["id"]}',
@@ -138,15 +154,15 @@ def distribute(a):
     internal = [g for g in groups if g['attributes'].get('isInternalGroup')]
     for g in internal:
         if not g['attributes'].get('hasAccessToAllBuilds'):
-            call('POST', f'/v1/betaGroups/{g["id"]}/relationships/builds',
+            call_fresh('POST', f'/v1/betaGroups/{g["id"]}/relationships/builds',
                  {'data': [{'type': 'builds', 'id': build}]}, ok=(204, 409))
     if external:
-        call('POST', f'/v1/builds/{build}/relationships/betaGroups',
+        call_fresh('POST', f'/v1/builds/{build}/relationships/betaGroups',
              {'data': [{'type': 'betaGroups', 'id': g['id']} for g in external]})
     print('groups:', ', '.join(g['attributes']['name'] for g in internal + external), flush=True)
 
     if external and a.submit:
-        call('POST', '/v1/betaAppReviewSubmissions', {'data': {'type': 'betaAppReviewSubmissions',
+        call_fresh('POST', '/v1/betaAppReviewSubmissions', {'data': {'type': 'betaAppReviewSubmissions',
              'relationships': {'build': {'data': {'type': 'builds', 'id': build}}}}}, ok=(201, 409))
         print('submitted for beta app review', flush=True)
     try:
@@ -167,6 +183,8 @@ def main():
     d.add_argument('--groups', default='all')
     d.add_argument('--notes', default='')
     d.add_argument('--no-submit', dest='submit', action='store_false')
+    d.add_argument('--no-upload', dest='upload', action='store_false',
+                   help='the IPA is already uploaded: only wait for processing and distribute it')
     a = ap.parse_args()
     for v in ('ASC_KEY_ID', 'ASC_ISSUER_ID', 'ASC_KEY_PATH'):
         if not os.environ.get(v):
