@@ -73,6 +73,14 @@ echo "scheme $SCHEME"
 
 step metro node /tools/bundle-ios.mjs /app/ios-resources
 step macros bash /tools/plugin.sh
+scanner() {
+  # Autolinking runs this executable to find the classes declared with @ExpoModule. npm ships it
+  # for macOS only: put the Linux build of the same sources in its place.
+  local bin=node_modules/expo-modules-macros/apple/ExpoModulesMacros
+  install -m 755 /root/plugin/ExpoModulesMacros "$bin"
+  "$bin" scan-modules node_modules/expo-modules-core
+}
+step scanner scanner
 expo_resources() {
   export NODE_ENV=production
   mkdir -p ios-resources/EXUpdates.bundle ios-resources/EXConstants.bundle
@@ -82,7 +90,13 @@ expo_resources() {
 step expo-res expo_resources
 
 cd /app/ios
+# Expo's precompiled modules come in two flavors and `pod install` unpacks Debug by default; Xcode's
+# build phase would switch them. Debug ones need symbols that a Release React.framework lacks.
+export EXPO_PRECOMPILED_FLAVOR=release
 step pods-install pod install --allow-root
+# Expo's autolinking only prints its errors (e.g. "Scanning for @ExpoModule classes didn't
+# complete") and leaves native modules out of the app: stop here instead.
+if grep -n '^error: ' "$LOGS/pods-install.log" >&2; then echo '!!! pod install reported errors' >&2; exit 1; fi
 release_artifacts() {
   # pod install leaves React, its dependencies and Hermes as Debug; Xcode's build phase
   # would switch them. These scripts write paths relative to cwd: run from Pods.
@@ -95,6 +109,9 @@ release_artifacts() {
   node /app/node_modules/react-native/third-party-podspecs/replace_dependencies_version.js -c Release -r "$rn" -p /app/ios/Pods
   for f in hermes-engine React-Core-prebuilt ReactNativeDependencies; do
     grep -qx Release "$f/.last_build_configuration" || { echo "$f is not Release"; exit 1; }
+  done
+  for f in */artifacts/.last_build_configuration; do
+    [ ! -f "$f" ] || grep -qx release "$f" || { echo "${f%%/*} is not Release"; exit 1; }
   done
 }
 step release release_artifacts

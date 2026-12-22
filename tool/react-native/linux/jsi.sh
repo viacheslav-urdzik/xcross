@@ -28,7 +28,11 @@ sed -i -E '/^extension __ObjC(\.|::)/,/^}/d;/^@usableFromInline$/{N;/_Constraint
 rm -f "$M"/*.private.swiftinterface "$M"/*.package.swiftinterface
 cp "$C"/Public/*.h "$F/Headers/"
 printf 'module ExpoModulesJSI { header "ExpoModulesJSI-Swift.h" export * explicit module Cxx { requires cplusplus header "NativeState.h" export * } }\n' > "$F/Modules/module.modulemap"
-ld64.lld -dylib -arch arm64 -syslibroot "$SDK" -platform_version ios 16.4 "$(python3 -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["Version"])' "$SDK/SDKSettings.plist")" -install_name "@rpath/$N.framework/$N" -undefined dynamic_lookup -L"$SDK/usr/lib/swift" -lSystem -lc++ -lobjc -framework Foundation /tmp/jsi/*.o -o "$F/$N"
+# clang links its runtime by itself, ld64.lld does not: without it `@available` checks leave
+# ___isPlatformVersionAtLeast to dynamic_lookup, and dyld finds it nowhere.
+rt=("$T"/lib/clang/*/lib/darwin/libclang_rt.ios.a)
+test -f "${rt[0]}"
+ld64.lld -dylib -arch arm64 -syslibroot "$SDK" -platform_version ios 16.4 "$(python3 -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["Version"])' "$SDK/SDKSettings.plist")" -install_name "@rpath/$N.framework/$N" -undefined dynamic_lookup -L"$SDK/usr/lib/swift" -lSystem -lc++ -lobjc -framework Foundation /tmp/jsi/*.o "${rt[0]}" -o "$F/$N"
 python3 - "$F" <<'PY'
 import plistlib,sys,pathlib
 p=pathlib.Path(sys.argv[1])
