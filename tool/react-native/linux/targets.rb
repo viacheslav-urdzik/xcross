@@ -30,3 +30,8 @@ p.native_targets.each do |t|
  end
 end
 File.write('/tools/flags.json',JSON.generate(list))
+# Defines that the Pods project sets for every target in Release; the per-target xcconfig files lack them.
+rel=p.build_configurations.find{|c| c.name=='Release'}.build_settings
+defines=Array(rel['GCC_PREPROCESSOR_DEFINITIONS']).map{|d| '-D'+d}+Array(rel['OTHER_CFLAGS'])
+defines+=['-DNS_BLOCK_ASSERTIONS=1'] if rel['ENABLE_NS_ASSERTIONS']=='NO'
+File.write('/tools/release.json',JSON.generate(defines.select{|d| d =~ /\A-D\w/}))

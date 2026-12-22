@@ -4,7 +4,7 @@ d='/root/.config/xcross/swift-sdks/xcross-darwin.artifactbundle/Developer'
 base=P('/root/pods')
 sources=json.load(open('/tools/sources.json'))
 seen=set()
-args=['-sdk',d+'/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk','-target','arm64-apple-ios16.4','-resource-dir',d+'/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift','-j','1','-whole-module-optimization','-parse-as-library','-DCOCOAPODS','-I','Pods/Headers/Public','-Xcc','-I/app/ios/Pods/React-Core-prebuilt/Headers','-Xcc','-I/app/ios/Pods/ReactNativeDependencies/Headers']
+args=['-sdk',d+'/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk','-target','arm64-apple-ios16.4','-resource-dir',d+'/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift','-j','1','-O','-whole-module-optimization','-parse-as-library','-DCOCOAPODS','-I','Pods/Headers/Public','-Xcc','-I/app/ios/Pods/React-Core-prebuilt/Headers','-Xcc','-I/app/ios/Pods/ReactNativeDependencies/Headers']
 for f in base.rglob('*.framework'): args+=['-F',str(f.parent)]
 for f in base.glob('*'): args+=['-I',str(f)]
 def build(n):
