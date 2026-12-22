@@ -2,6 +2,7 @@ exec(open('/tools/pods.py').read().split('def build')[0])
 import shlex,sys
 sdk=d+'/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk'
 per=json.load(open('/tools/flags.json'))
+release=json.load(open('/tools/release.json'))
 for n in sys.argv[1:] or sorted(sources,key=lambda n:len(sources[n][1])):
  out=base/n
  out.mkdir(exist_ok=True)
@@ -13,7 +14,7 @@ for n in sys.argv[1:] or sorted(sources,key=lambda n:len(sources[n][1])):
  def expand(s):
   for i in range(4):s=re.sub(r'\$[({]([\w]+)[)}]',lambda m:vals.get(m[1],''),s)
   return shlex.split(s)
- flags=['-isysroot',sdk,'-target','arm64-apple-ios16.4','-fblocks','-fmodules','-fmodules-cache-path=/root/clangcache','-I','Pods','-I','Pods/Headers/Public','-I',str(out),'-DNDEBUG','-Wno-everything']
+ flags=['-isysroot',sdk,'-target','arm64-apple-ios16.4','-fblocks','-fmodules','-fmodules-cache-path=/root/clangcache','-I','Pods','-I','Pods/Headers/Public','-I',str(out),'-Os','-DNDEBUG','-Wno-everything']+release
  for f in base.rglob('*.framework'):flags+=['-F',str(f.parent)]
  for path in expand(vals.get('HEADER_SEARCH_PATHS','')):flags+=['-I',path]
  for flag in expand(vals.get('GCC_PREPROCESSOR_DEFINITIONS','')):flags+=['-D'+flag]
