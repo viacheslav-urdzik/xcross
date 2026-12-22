@@ -75,10 +75,14 @@ step metro node /tools/bundle-ios.mjs /app/ios-resources
 step macros bash /tools/plugin.sh
 scanner() {
   # Autolinking runs this executable to find the classes declared with @ExpoModule. npm ships it
-  # for macOS only: put the Linux build of the same sources in its place.
+  # for macOS only, so Expo skips the scan elsewhere: put the Linux build of the same sources in
+  # its place and let the scan run here.
   local bin=node_modules/expo-modules-macros/apple/ExpoModulesMacros
+  local js=node_modules/expo-modules-autolinking/build/platforms/apple/apple.js
   install -m 755 /root/plugin/ExpoModulesMacros "$bin"
   "$bin" scan-modules node_modules/expo-modules-core
+  grep -c "process.platform !== 'darwin'" "$js" | grep -qx 1
+  sed -i "s/process.platform !== 'darwin'/process.platform !== 'linux'/" "$js"
 }
 step scanner scanner
 expo_resources() {
