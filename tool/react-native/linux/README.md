@@ -18,6 +18,18 @@ Do not publish your SDK, credentials, build products or application sources.
 * resources.py and package.py expect SCHEME, a notification extension, Firebase,
   Expo Updates, and a particular dependency layout. Adapt these to your app.
   Packaging is unsigned. No device or distribution validation is implied.
+* verify.py checks the finished IPA, including that every symbol a binary imports from
+  a bundled framework is exported by it: dyld kills the app at launch otherwise.
+
+What Xcode does by itself and these scripts must do explicitly, or the app installs and
+then crashes at launch:
+
+* Expo's precompiled modules must be the Release flavor (EXPO_PRECOMPILED_FLAVOR), like
+  React.framework. `pod install` unpacks Debug by default.
+* ld64.lld does not add compiler-rt; `@available` checks need libclang_rt.ios.a.
+* Expo scans for @ExpoModule classes with a macOS binary and skips the scan on other
+  systems. build.sh installs a Linux build of it and enables the scan. Without it
+  ExpoModulesProvider.swift lacks those modules ("Cannot find native module").
 
 The release slice selection, generated Expo provider, full pod install and
 native build orchestration still need integration and end-to-end testing.
